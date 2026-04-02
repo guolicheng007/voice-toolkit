@@ -1,0 +1,1692 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>语音工具箱</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+            background: #f5f5f0;
+            min-height: 100vh;
+            color: #3a3a3a;
+            display: flex;
+        }
+
+        /* 左侧菜单栏 */
+        .sidebar {
+            width: 280px;
+            background: #fff;
+            border-right: 1px solid #e8e8e3;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            position: fixed;
+            left: 0;
+            top: 0;
+        }
+
+        .sidebar-header {
+            padding: 24px 20px;
+            border-bottom: 1px solid #e8e8e3;
+            background: linear-gradient(135deg, #8b9a6b 0%, #9ca882 100%);
+            color: white;
+        }
+
+        .sidebar-header h1 {
+            font-size: 20px;
+            font-weight: 400;
+            letter-spacing: 2px;
+            margin-bottom: 4px;
+        }
+
+        .sidebar-header p {
+            font-size: 12px;
+            opacity: 0.85;
+        }
+
+        .sidebar-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px 0;
+        }
+
+        /* Tab 切换 */
+        .tab-switch {
+            display: flex;
+            margin: 0 16px 16px;
+            background: #f0f0eb;
+            border-radius: 6px;
+            padding: 4px;
+        }
+
+        .tab-btn {
+            flex: 1;
+            padding: 10px 16px;
+            border: none;
+            background: transparent;
+            font-size: 13px;
+            color: #666;
+            cursor: pointer;
+            border-radius: 4px;
+            transition: all 0.2s;
+        }
+
+        .tab-btn.active {
+            background: #fff;
+            color: #8b9a6b;
+            font-weight: 500;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        .tab-btn:hover:not(.active) {
+            color: #5a5a5a;
+        }
+
+        /* 面板切换 */
+        .tts-panel, .stt-panel {
+            display: none;
+        }
+
+        .tts-panel.show, .stt-panel.show {
+            display: block;
+        }
+
+        .menu-section-title {
+            padding: 8px 20px;
+            font-size: 12px;
+            color: #999;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        /* 配置项样式 */
+        .config-item {
+            padding: 12px 20px;
+            border-bottom: 1px solid #f5f5f0;
+        }
+
+        .config-item label {
+            display: block;
+            font-size: 13px;
+            color: #666;
+            margin-bottom: 8px;
+        }
+
+        .config-item input,
+        .config-item select {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 13px;
+            background: #fafaf8;
+            transition: all 0.2s;
+        }
+
+        .config-item input:focus,
+        .config-item select:focus {
+            outline: none;
+            border-color: #8b9a6b;
+            background: #fff;
+        }
+
+        .hint {
+            font-size: 11px;
+            color: #999;
+            margin-top: 4px;
+        }
+
+        /* 折叠菜单 */
+        .collapse-menu {
+            border-bottom: 1px solid #f5f5f0;
+        }
+
+        .collapse-menu-header {
+            padding: 12px 20px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 13px;
+            color: #5a5a5a;
+            transition: background 0.2s;
+        }
+
+        .collapse-menu-header:hover {
+            background: #fafaf8;
+        }
+
+        .collapse-menu-header .arrow {
+            transition: transform 0.2s;
+            color: #999;
+            font-size: 10px;
+        }
+
+        .collapse-menu-header.active .arrow {
+            transform: rotate(180deg);
+        }
+
+        .collapse-menu-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.2s ease-out;
+            background: #fafaf8;
+        }
+
+        .collapse-menu-content.show {
+            max-height: 800px;
+        }
+
+        .collapse-menu-inner {
+            padding: 12px 20px;
+        }
+
+        .collapse-menu-inner .config-item {
+            padding: 0;
+            border: none;
+            margin-bottom: 12px;
+        }
+
+        .collapse-menu-inner .config-item:last-child {
+            margin-bottom: 0;
+        }
+
+        /* 语气词标签 */
+        .emotion-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 8px;
+        }
+
+        .emotion-tag {
+            padding: 4px 8px;
+            background: #fff;
+            border: 1px solid #ddd;
+            border-radius: 12px;
+            font-size: 11px;
+            cursor: pointer;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+
+        .emotion-tag:hover {
+            border-color: #8b9a6b;
+            color: #8b9a6b;
+        }
+
+        /* 文件列表 */
+        .file-list {
+            padding: 0;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .file-item {
+            padding: 12px 20px;
+            border-bottom: 1px solid #f0f0eb;
+            cursor: pointer;
+            transition: background 0.2s;
+            position: relative;
+        }
+
+        .file-item:hover {
+            background: #f5f5f0;
+        }
+
+        .file-item.active {
+            background: #f0f3eb;
+            border-left: 3px solid #8b9a6b;
+            padding-left: 17px;
+        }
+
+        .file-item-name {
+            font-size: 13px;
+            color: #3a3a3a;
+            margin-bottom: 4px;
+            word-break: break-all;
+            padding-right: 40px;
+        }
+
+        .file-item-info {
+            font-size: 11px;
+            color: #999;
+            display: flex;
+            gap: 12px;
+        }
+
+        .file-item-delete {
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #999;
+            font-size: 11px;
+            padding: 4px 8px;
+            border-radius: 3px;
+            display: none;
+            background: #fff;
+            border: 1px solid #ddd;
+        }
+
+        .file-item:hover .file-item-delete {
+            display: block;
+        }
+
+        .file-item-delete:hover {
+            background: #fef6f6;
+            color: #c47a5a;
+            border-color: #f0d9d9;
+        }
+
+        .empty-list {
+            padding: 30px 20px;
+            text-align: center;
+            color: #999;
+            font-size: 13px;
+        }
+
+        .refresh-btn {
+            padding: 4px 12px;
+            background: none;
+            border: 1px solid #ddd;
+            color: #8b9a6b;
+            cursor: pointer;
+            font-size: 11px;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .refresh-btn:hover {
+            background: #f5f5f0;
+        }
+
+        /* 右侧主区域 */
+        .main-content {
+            flex: 1;
+            margin-left: 280px;
+            padding: 40px;
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+
+        .main-header {
+            margin-bottom: 24px;
+        }
+
+        .main-header h2 {
+            font-size: 24px;
+            font-weight: 400;
+            color: #3a3a3a;
+            letter-spacing: 1px;
+        }
+
+        /* 文本输入区 */
+        .text-input-section {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: #fff;
+            border-radius: 8px;
+            border: 1px solid #e8e8e3;
+            overflow: hidden;
+            margin-bottom: 20px;
+            min-height: 300px;
+        }
+
+        .text-input-header {
+            padding: 12px 20px;
+            border-bottom: 1px solid #e8e8e3;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #fafaf8;
+        }
+
+        .text-input-header label {
+            font-size: 14px;
+            color: #5a5a5a;
+        }
+
+        .char-count {
+            font-size: 12px;
+            color: #999;
+        }
+
+        .char-count.warning {
+            color: #c47a5a;
+            font-weight: 500;
+        }
+
+        .textarea-wrapper {
+            flex: 1;
+            position: relative;
+            display: flex;
+        }
+
+        textarea {
+            flex: 1;
+            width: 100%;
+            padding: 20px;
+            border: none;
+            font-size: 15px;
+            line-height: 1.8;
+            resize: none;
+            font-family: inherit;
+        }
+
+        textarea:focus {
+            outline: none;
+        }
+
+        textarea::placeholder {
+            color: #bbb;
+        }
+
+        /* 按钮区域 */
+        .button-group {
+            display: flex;
+            gap: 12px;
+        }
+
+        .btn {
+            padding: 14px 24px;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn-primary {
+            background: #8b9a6b;
+            color: white;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background: #7a8a5c;
+        }
+
+        .btn-secondary {
+            background: #fff;
+            color: #666;
+            border: 1px solid #ddd;
+        }
+
+        .btn-secondary:hover:not(:disabled) {
+            background: #fafaf8;
+        }
+
+        .btn-accent {
+            background: #6b8b9a;
+            color: white;
+        }
+
+        .btn-accent:hover:not(:disabled) {
+            background: #5a7a89;
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .loading {
+            display: none;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .spinner {
+            width: 16px;
+            height: 16px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-top-color: white;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* 消息提示 */
+        .message {
+            padding: 12px 16px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+            font-size: 14px;
+            display: none;
+            animation: fadeIn 0.3s ease-in;
+        }
+
+        .message.show {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .error-message {
+            background: #fef6f6;
+            color: #a85454;
+            border: 1px solid #f0d9d9;
+        }
+
+        .success-message {
+            background: #f6fef6;
+            color: #5a8a5a;
+            border: 1px solid #d9f0d9;
+        }
+
+        .warning-message {
+            background: #fffbf0;
+            color: #a87830;
+            border: 1px solid #f0e6d0;
+        }
+
+        /* 播放器区域 */
+        .player-section {
+            background: #fff;
+            border-radius: 8px;
+            border: 1px solid #e8e8e3;
+            padding: 20px;
+            margin-top: 20px;
+            display: none;
+        }
+
+        .player-section.show {
+            display: block;
+        }
+
+        .player-title {
+            font-size: 14px;
+            color: #5a5a5a;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .player-section audio {
+            width: 100%;
+            margin-bottom: 12px;
+        }
+
+        .player-info {
+            background: #fafaf8;
+            padding: 12px 16px;
+            border-radius: 4px;
+            font-size: 12px;
+            color: #666;
+        }
+
+        .player-info-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 4px 0;
+        }
+
+        .player-info-label {
+            color: #888;
+        }
+
+        .player-info-value {
+            color: #5a5a5a;
+            font-weight: 500;
+        }
+
+        /* ========== STT 样式 ========== */
+        .stt-main {
+            display: none;
+        }
+
+        .stt-main.show {
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+        }
+
+        .tts-main {
+            display: none;
+        }
+
+        .tts-main.show {
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+        }
+
+        /* 录音控制区 */
+        .record-section {
+            background: #fff;
+            border-radius: 8px;
+            border: 1px solid #e8e8e3;
+            padding: 30px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .record-btn {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            border: none;
+            background: #8b9a6b;
+            color: white;
+            font-size: 36px;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 20px;
+        }
+
+        .record-btn:hover {
+            transform: scale(1.05);
+        }
+
+        .record-btn.recording {
+            background: #c47a5a;
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(196, 122, 90, 0.4); }
+            50% { transform: scale(1.05); box-shadow: 0 0 0 15px rgba(196, 122, 90, 0); }
+        }
+
+        .record-status {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 8px;
+        }
+
+        .record-time {
+            font-size: 24px;
+            font-weight: 300;
+            color: #3a3a3a;
+            font-family: 'Courier New', monospace;
+        }
+
+        .lang-select {
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+            margin-top: 16px;
+            flex-wrap: wrap;
+        }
+
+        .lang-btn {
+            padding: 8px 16px;
+            border: 1px solid #ddd;
+            background: #fff;
+            border-radius: 20px;
+            font-size: 13px;
+            color: #666;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .lang-btn.active {
+            background: #8b9a6b;
+            color: white;
+            border-color: #8b9a6b;
+        }
+
+        .lang-btn:hover:not(.active) {
+            border-color: #8b9a6b;
+            color: #8b9a6b;
+        }
+
+        /* 识别结果区 */
+        .result-section {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: #fff;
+            border-radius: 8px;
+            border: 1px solid #e8e8e3;
+            overflow: hidden;
+        }
+
+        .result-header {
+            padding: 12px 20px;
+            border-bottom: 1px solid #e8e8e3;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #fafaf8;
+        }
+
+        .result-header label {
+            font-size: 14px;
+            color: #5a5a5a;
+        }
+
+        .result-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .result-actions button {
+            padding: 6px 12px;
+            font-size: 12px;
+        }
+
+        .result-textarea {
+            flex: 1;
+            padding: 20px;
+            border: none;
+            font-size: 15px;
+            line-height: 1.8;
+            resize: none;
+            font-family: inherit;
+            min-height: 200px;
+        }
+
+        .result-textarea:focus {
+            outline: none;
+        }
+
+        /* STT 提示 */
+        .stt-hint {
+            padding: 12px 20px;
+            background: #fafaf8;
+            border-bottom: 1px solid #e8e8e3;
+            font-size: 12px;
+            color: #888;
+        }
+
+        /* 设置网格 */
+        .settings-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .settings-grid .config-item {
+            padding: 0;
+            border: none;
+        }
+
+        /* 按钮行 */
+        .button-row {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .button-row .btn {
+            flex: 1;
+            min-width: 150px;
+        }
+
+        /* 响应式 */
+        @media (max-width: 900px) {
+            .sidebar {
+                width: 240px;
+            }
+            .main-content {
+                margin-left: 240px;
+                padding: 24px;
+            }
+        }
+
+        @media (max-width: 768px) {
+            body {
+                flex-direction: column;
+            }
+            .sidebar {
+                width: 100%;
+                height: auto;
+                position: relative;
+            }
+            .main-content {
+                margin-left: 0;
+            }
+            .button-row {
+                flex-direction: column;
+            }
+            .button-row .btn {
+                min-width: auto;
+            }
+        }
+
+        /* 滚动条美化 */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #f5f5f0;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #ccc;
+            border-radius: 3px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #aaa;
+        }
+
+        /* 本地TTS播放状态 */
+        .local-tts-playing {
+            background: #f0f7f0 !important;
+            border-color: #8b9a6b !important;
+        }
+
+        .local-tts-playing::after {
+            content: '🔊 播放中...';
+            display: block;
+            text-align: center;
+            padding: 8px;
+            color: #8b9a6b;
+            font-size: 13px;
+        }
+    </style>
+</head>
+<body>
+    <!-- 左侧菜单栏 -->
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <h1>语音工具箱</h1>
+            <p>Voice Toolkit</p>
+        </div>
+
+        <div class="sidebar-content">
+            <!-- Tab 切换 -->
+            <div class="tab-switch">
+                <button class="tab-btn active" onclick="switchTab('tts')">语音合成</button>
+                <button class="tab-btn" onclick="switchTab('stt')">语音识别</button>
+            </div>
+
+            <!-- ========== TTS 配置面板 ========== -->
+            <div class="tts-panel show" id="ttsPanel">
+                <!-- 大模型API配置 -->
+                <div class="collapse-menu">
+                    <div class="collapse-menu-header active" onclick="toggleMenu(this)">
+                        <span>🤖 大模型 API</span>
+                        <span class="arrow">▼</span>
+                    </div>
+                    <div class="collapse-menu-content show">
+                        <div class="collapse-menu-inner">
+                            <div class="config-item">
+                                <label>API Key</label>
+                                <input type="password" id="apiKey" placeholder="MiniMax API Key">
+                                <div class="hint">从 MiniMax 开放平台获取</div>
+                            </div>
+                            <div class="config-item">
+                                <label>模型版本</label>
+                                <select id="model">
+                                    <option value="speech-2.8-hd">speech-2.8-hd（推荐）</option>
+                                    <option value="speech-2.8-turbo">speech-2.8-turbo</option>
+                                    <option value="speech-2.6-hd">speech-2.6-hd</option>
+                                </select>
+                            </div>
+                            <div class="config-item">
+                                <label>音色</label>
+                                <select id="voiceId">
+                                    <optgroup label="男声">
+                                        <option value="male-qn-qingse">青涩青年</option>
+                                        <option value="male-qn-jingying" selected>精英青年</option>
+                                        <option value="male-qn-badao">霸道青年</option>
+                                    </optgroup>
+                                    <optgroup label="女声">
+                                        <option value="female-shaonv">少女音</option>
+                                        <option value="female-yujie">御姐音</option>
+                                        <option value="female-chengshu">成熟女性</option>
+                                        <option value="female-tianmei">甜美女性</option>
+                                    </optgroup>
+                                </select>
+                            </div>
+                            <div class="config-item">
+                                <label>情感</label>
+                                <select id="emotion">
+                                    <option value="">默认</option>
+                                    <option value="happy">开心</option>
+                                    <option value="sad">悲伤</option>
+                                    <option value="angry">愤怒</option>
+                                </select>
+                            </div>
+                            <div class="settings-grid">
+                                <div class="config-item">
+                                    <label>语速</label>
+                                    <input type="number" id="speed" value="1.25" min="0.5" max="2" step="0.1">
+                                </div>
+                                <div class="config-item">
+                                    <label>音量</label>
+                                    <input type="number" id="vol" value="1" min="0.1" max="10" step="0.1">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 本地浏览器TTS配置 -->
+                <div class="collapse-menu">
+                    <div class="collapse-menu-header" onclick="toggleMenu(this)">
+                        <span>🖥️ 本地浏览器 TTS</span>
+                        <span class="arrow">▼</span>
+                    </div>
+                    <div class="collapse-menu-content">
+                        <div class="collapse-menu-inner">
+                            <div class="config-item">
+                                <label>本地音色</label>
+                                <select id="localVoice">
+                                    <option value="">加载中...</option>
+                                </select>
+                                <div class="hint">系统支持的语音</div>
+                            </div>
+                            <div class="settings-grid">
+                                <div class="config-item">
+                                    <label>语速</label>
+                                    <input type="number" id="localSpeed" value="1" min="0.1" max="10" step="0.1">
+                                </div>
+                                <div class="config-item">
+                                    <label>音调</label>
+                                    <input type="number" id="localPitch" value="1" min="0" max="2" step="0.1">
+                                </div>
+                            </div>
+                            <div class="hint" style="margin-top:8px;">
+                                ⚠️ 本地TTS仅支持实时播放，无法保存文件
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 语气词 -->
+                <div class="collapse-menu">
+                    <div class="collapse-menu-header" onclick="toggleMenu(this)">
+                        <span>语气词 <span style="color:#999;font-size:11px;margin-left:4px;">仅2.8模型</span></span>
+                        <span class="arrow">▼</span>
+                    </div>
+                    <div class="collapse-menu-content">
+                        <div class="collapse-menu-inner">
+                            <div class="emotion-tags">
+                                <span class="emotion-tag" data-emotion="(laughs)">😊笑声</span>
+                                <span class="emotion-tag" data-emotion="(sighs)">😮‍💨叹气</span>
+                                <span class="emotion-tag" data-emotion="(coughs)">😷咳嗽</span>
+                                <span class="emotion-tag" data-emotion="(gasps)">😲倒吸气</span>
+                                <span class="emotion-tag" data-emotion="(humming)">🎵哼唱</span>
+                                <span class="emotion-tag" data-emotion="(chuckle)">🙂轻笑</span>
+                                <span class="emotion-tag" data-emotion="(breath)">😮换气</span>
+                                <span class="emotion-tag" data-emotion="(emm)">🤔嗯</span>
+                            </div>
+                            <div class="hint" style="margin-top:8px;">点击插入到光标位置</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 历史文件 -->
+                <div class="menu-section" style="margin-top:16px;">
+                    <div class="menu-section-title" style="display:flex;justify-content:space-between;align-items:center;padding:8px 20px;">
+                        <span>历史文件</span>
+                        <button class="refresh-btn" onclick="loadFileList()">
+                            <span>↻</span> 刷新
+                        </button>
+                    </div>
+                    <div class="file-list" id="fileList">
+                        <div class="empty-list">暂无文件</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ========== STT 配置面板 ========== -->
+            <div class="stt-panel" id="sttPanel">
+                <div class="stt-hint">
+                    ℹ️ 使用浏览器原生语音识别（Web Speech API），仅支持 Chrome 浏览器，需要联网。
+                </div>
+
+                <!-- 语言选择 -->
+                <div class="collapse-menu">
+                    <div class="collapse-menu-header active" onclick="toggleMenu(this)">
+                        <span>识别语言</span>
+                        <span class="arrow">▼</span>
+                    </div>
+                    <div class="collapse-menu-content show">
+                        <div class="collapse-menu-inner">
+                            <div class="config-item">
+                                <label>语言</label>
+                                <select id="sttLang">
+                                    <option value="zh-CN">中文（普通话）</option>
+                                    <option value="zh-TW">中文（台湾）</option>
+                                    <option value="zh-HK">中文（粤语）</option>
+                                    <option value="en-US">英语（美国）</option>
+                                    <option value="en-GB">英语（英国）</option>
+                                    <option value="ja-JP">日语</option>
+                                    <option value="ko-KR">韩语</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 使用说明 -->
+                <div class="collapse-menu">
+                    <div class="collapse-menu-header" onclick="toggleMenu(this)">
+                        <span>使用说明</span>
+                        <span class="arrow">▼</span>
+                    </div>
+                    <div class="collapse-menu-content">
+                        <div class="collapse-menu-inner">
+                            <div style="font-size:12px;color:#666;line-height:1.8;">
+                                <p>1. 点击麦克风开始录音</p>
+                                <p>2. 对着麦克风说话</p>
+                                <p>3. 再次点击停止录音</p>
+                                <p style="margin-top:8px;color:#999;">
+                                    ⚠️ 需要允许浏览器访问麦克风
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 右侧主区域 -->
+    <div class="main-content">
+        <!-- 消息提示 -->
+        <div class="message error-message" id="errorMessage"></div>
+        <div class="message success-message" id="successMessage"></div>
+        <div class="message warning-message" id="warningMessage"></div>
+
+        <!-- ========== TTS 主区域 ========== -->
+        <div class="tts-main show" id="ttsMain">
+            <div class="main-header">
+                <h2>文本转语音</h2>
+            </div>
+
+            <!-- 文本输入区 -->
+            <div class="text-input-section" id="textInputSection">
+                <div class="text-input-header">
+                    <label>输入要转换的文本</label>
+                    <span class="char-count" id="charCount">0 / 5000</span>
+                </div>
+                <div class="textarea-wrapper">
+                    <textarea id="textInput" placeholder="请输入要转换为语音的文本内容...
+
+支持功能：
+• 换行分段
+• <#2#> 标记2秒停顿
+• 语气词标签（仅2.8模型）"></textarea>
+                </div>
+            </div>
+
+            <!-- 按钮区域 -->
+            <div class="button-row">
+                <button class="btn btn-primary" id="generateBtn" onclick="generateSpeechAI()">
+                    <span class="btn-text">🤖 大模型生成语音</span>
+                    <span class="loading">
+                        <div class="spinner"></div>
+                        <span>生成中...</span>
+                    </span>
+                </button>
+                <button class="btn btn-accent" id="localBtn" onclick="generateSpeechLocal()">
+                    <span class="btn-text">🖥️ 本地播放语音</span>
+                    <span class="loading">
+                        <div class="spinner"></div>
+                        <span>播放中...</span>
+                    </span>
+                </button>
+                <button class="btn btn-secondary" onclick="stopSpeech()">⏹️ 停止</button>
+                <button class="btn btn-secondary" onclick="clearText()">清空</button>
+            </div>
+
+            <!-- 播放器区域 -->
+            <div class="player-section" id="playerSection">
+                <div class="player-title">🔊 当前播放</div>
+                <audio controls id="audioPlayer"></audio>
+                <div class="player-info" id="playerInfo"></div>
+            </div>
+        </div>
+
+        <!-- ========== STT 主区域 ========== -->
+        <div class="stt-main" id="sttMain">
+            <div class="main-header">
+                <h2>语音转文字</h2>
+            </div>
+
+            <!-- 录音控制区 -->
+            <div class="record-section">
+                <button class="record-btn" id="recordBtn" onclick="toggleRecording()">
+                    🎤
+                </button>
+                <div class="record-status" id="recordStatus">点击麦克风开始录音</div>
+                <div class="record-time" id="recordTime">00:00</div>
+                <div class="lang-select">
+                    <button class="lang-btn active" data-lang="zh-CN" onclick="setSTTLang('zh-CN')">中文</button>
+                    <button class="lang-btn" data-lang="en-US" onclick="setSTTLang('en-US')">English</button>
+                    <button class="lang-btn" data-lang="ja-JP" onclick="setSTTLang('ja-JP')">日本語</button>
+                    <button class="lang-btn" data-lang="zh-HK" onclick="setSTTLang('zh-HK')">粤语</button>
+                </div>
+            </div>
+
+            <!-- 识别结果区 -->
+            <div class="result-section">
+                <div class="result-header">
+                    <label>识别结果</label>
+                    <div class="result-actions">
+                        <button class="btn btn-secondary" onclick="copyResult()">📋 复制</button>
+                        <button class="btn btn-secondary" onclick="clearResult()">清空</button>
+                        <button class="btn btn-primary" onclick="sendToTTS()">发送到语音合成</button>
+                    </div>
+                </div>
+                <textarea class="result-textarea" id="sttResult" placeholder="识别结果将显示在这里..." readonly></textarea>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const maxLength = 5000;
+        const API_BASE = '';
+        let currentFile = null;
+        let currentTab = 'tts';
+        let localVoices = [];
+        let speechSynthesis = window.speechSynthesis;
+
+        // ========== Tab 切换 ==========
+        function switchTab(tab) {
+            currentTab = tab;
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelector(`.tab-btn[onclick="switchTab('${tab}')"]`).classList.add('active');
+
+            document.getElementById('ttsPanel').classList.toggle('show', tab === 'tts');
+            document.getElementById('sttPanel').classList.toggle('show', tab === 'stt');
+            document.getElementById('ttsMain').classList.toggle('show', tab === 'tts');
+            document.getElementById('sttMain').classList.toggle('show', tab === 'stt');
+        }
+
+        // ========== 初始化本地TTS音色 ==========
+        function initLocalVoices() {
+            localVoices = speechSynthesis.getVoices();
+            const select = document.getElementById('localVoice');
+
+            if (localVoices.length === 0) {
+                // 某些浏览器需要等待事件
+                speechSynthesis.onvoiceschanged = function() {
+                    localVoices = speechSynthesis.getVoices();
+                    populateVoiceSelect();
+                };
+            } else {
+                populateVoiceSelect();
+            }
+        }
+
+        function populateVoiceSelect() {
+            const select = document.getElementById('localVoice');
+            select.innerHTML = '';
+
+            // 筛选中文和英文音色
+            const zhVoices = localVoices.filter(v => v.lang.includes('zh') || v.lang.includes('CN') || v.lang.includes('TW'));
+            const enVoices = localVoices.filter(v => v.lang.includes('en') || v.lang.includes('US') || v.lang.includes('GB'));
+            const otherVoices = localVoices.filter(v => !zhVoices.includes(v) && !enVoices.includes(v));
+
+            if (zhVoices.length > 0) {
+                const group = document.createElement('optgroup');
+                group.label = '中文';
+                zhVoices.forEach((voice, i) => {
+                    const option = document.createElement('option');
+                    option.value = voice.name;
+                    option.textContent = voice.name.substring(0, 20);
+                    if (i === 0) option.selected = true;
+                    group.appendChild(option);
+                });
+                select.appendChild(group);
+            }
+
+            if (enVoices.length > 0) {
+                const group = document.createElement('optgroup');
+                group.label = '英文';
+                enVoices.forEach(voice => {
+                    const option = document.createElement('option');
+                    option.value = voice.name;
+                    option.textContent = voice.name.substring(0, 20);
+                    group.appendChild(option);
+                });
+                select.appendChild(group);
+            }
+
+            if (otherVoices.length > 0) {
+                const group = document.createElement('optgroup');
+                group.label = '其他';
+                otherVoices.slice(0, 10).forEach(voice => {
+                    const option = document.createElement('option');
+                    option.value = voice.name;
+                    option.textContent = voice.name.substring(0, 20);
+                    group.appendChild(option);
+                });
+                select.appendChild(group);
+            }
+
+            if (select.options.length === 0) {
+                select.innerHTML = '<option value="">未找到可用音色</option>';
+            }
+        }
+
+        // ========== TTS 功能 ==========
+        const textInput = document.getElementById('textInput');
+        const charCount = document.getElementById('charCount');
+
+        textInput.addEventListener('input', function() {
+            const length = this.value.length;
+            charCount.textContent = `${length} / ${maxLength}`;
+            charCount.classList.toggle('warning', length > maxLength * 0.9);
+
+            if (length > maxLength) {
+                this.value = this.value.substring(0, maxLength);
+                charCount.textContent = `${maxLength} / ${maxLength}`;
+            }
+        });
+
+        function toggleMenu(header) {
+            const content = header.nextElementSibling;
+            header.classList.toggle('active');
+            content.classList.toggle('show');
+        }
+
+        // 语气词点击
+        document.querySelectorAll('.emotion-tag').forEach(tag => {
+            tag.addEventListener('click', function() {
+                const emotion = this.dataset.emotion;
+                const pos = textInput.selectionStart;
+                const text = textInput.value;
+                textInput.value = text.slice(0, pos) + emotion + text.slice(pos);
+                textInput.focus();
+                textInput.selectionStart = textInput.selectionEnd = pos + emotion.length;
+                textInput.dispatchEvent(new Event('input'));
+            });
+        });
+
+        function showMessage(type, message) {
+            document.querySelectorAll('.message').forEach(el => el.classList.remove('show'));
+            const el = document.getElementById(type + 'Message');
+            el.textContent = message;
+            el.classList.add('show');
+            setTimeout(() => el.classList.remove('show'), 5000);
+        }
+
+        // ========== 文件列表功能 ==========
+        async function loadFileList() {
+            try {
+                const res = await fetch(`${API_BASE}/api/files`);
+                const data = await res.json();
+                const fileList = document.getElementById('fileList');
+
+                if (!data.success || !data.files.length) {
+                    fileList.innerHTML = '<div class="empty-list">暂无文件</div>';
+                    return;
+                }
+
+                fileList.innerHTML = data.files.map(file => `
+                    <div class="file-item ${currentFile === file.name ? 'active' : ''}" onclick="playFile('${file.name}')">
+                        <div class="file-item-name">${file.name}</div>
+                        <div class="file-item-info">
+                            <span>${formatSize(file.size)}</span>
+                            <span>${formatTime(file.time)}</span>
+                        </div>
+                        <span class="file-item-delete" onclick="event.stopPropagation(); deleteFile('${file.name}')">删除</span>
+                    </div>
+                `).join('');
+            } catch (e) {
+                console.error('加载文件列表失败:', e);
+            }
+        }
+
+        function formatSize(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+            return (bytes / 1024 / 1024).toFixed(1) + ' MB';
+        }
+
+        function formatTime(timestamp) {
+            const d = new Date(timestamp * 1000);
+            return `${d.getMonth()+1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`;
+        }
+
+        function playFile(filename) {
+            currentFile = filename;
+            const player = document.getElementById('audioPlayer');
+            player.src = `${API_BASE}/api/audio?file=${encodeURIComponent(filename)}`;
+            player.load();
+            player.play();
+
+            document.getElementById('playerSection').classList.add('show');
+            document.getElementById('playerInfo').innerHTML = `
+                <div class="player-info-row">
+                    <span class="player-info-label">文件名</span>
+                    <span class="player-info-value">${filename}</span>
+                </div>
+            `;
+            loadFileList();
+        }
+
+        async function deleteFile(filename) {
+            if (!confirm(`确定删除 "${filename}"？`)) return;
+            try {
+                const res = await fetch(`${API_BASE}/api/delete`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ filename })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    showMessage('success', '删除成功');
+                    if (currentFile === filename) currentFile = null;
+                    loadFileList();
+                } else {
+                    showMessage('error', data.error || '删除失败');
+                }
+            } catch (e) {
+                showMessage('error', '删除失败: ' + e.message);
+            }
+        }
+
+        // ========== 大模型生成语音 ==========
+        async function generateSpeechAI() {
+            const apiKey = document.getElementById('apiKey').value.trim();
+            const text = textInput.value.trim();
+
+            if (!apiKey) { showMessage('error', '请输入 API Key'); return; }
+            if (!text) { showMessage('error', '请输入文本'); return; }
+
+            const btn = document.getElementById('generateBtn');
+            const btnText = btn.querySelector('.btn-text');
+            const loading = btn.querySelector('.loading');
+
+            btn.disabled = true;
+            btnText.style.display = 'none';
+            loading.style.display = 'flex';
+
+            try {
+                const res = await fetch('https://api.minimaxi.com/v1/t2a_v2', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${apiKey}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        model: document.getElementById('model').value,
+                        text: text,
+                        stream: false,
+                        voice_setting: {
+                            voice_id: document.getElementById('voiceId').value,
+                            speed: parseFloat(document.getElementById('speed').value),
+                            vol: parseFloat(document.getElementById('vol').value),
+                            pitch: 0,
+                            emotion: document.getElementById('emotion').value || undefined
+                        },
+                        audio_setting: {
+                            sample_rate: 32000,
+                            bitrate: 128000,
+                            format: 'mp3',
+                            channel: 1
+                        }
+                    })
+                });
+
+                const result = await res.json();
+
+                if (result.base_resp?.status_code !== 0) {
+                    throw new Error(result.base_resp?.status_msg || 'API请求失败');
+                }
+
+                // 生成文件名（带秒数）
+                const now = new Date();
+                const dateStr = `${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}${String(now.getHours()).padStart(2,'0')}${String(now.getMinutes()).padStart(2,'0')}${String(now.getSeconds()).padStart(2,'0')}`;
+                const textPrefix = text.replace(/[^\u4e00-\u9fa5a-zA-Z0-9]/g, '').substring(0, 4) || 'audio';
+                const filename = `${dateStr}_${textPrefix}`;
+
+                const saveRes = await fetch(`${API_BASE}/api/save`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        filename: filename,
+                        data: result.data.audio,
+                        format: 'mp3'
+                    })
+                });
+
+                const saveData = await saveRes.json();
+
+                if (!saveData.success) {
+                    throw new Error(saveData.error || '保存文件失败');
+                }
+
+                showMessage('success', `生成成功: ${saveData.filename}`);
+                playFile(saveData.filename);
+
+            } catch (e) {
+                showMessage('error', e.message);
+            } finally {
+                btn.disabled = false;
+                btnText.style.display = 'inline';
+                loading.style.display = 'none';
+            }
+        }
+
+        // ========== 本地浏览器TTS ==========
+        function generateSpeechLocal() {
+            const text = textInput.value.trim();
+            if (!text) { showMessage('error', '请输入文本'); return; }
+
+            const btn = document.getElementById('localBtn');
+            const btnText = btn.querySelector('.btn-text');
+            const loading = btn.querySelector('.loading');
+
+            // 先停止之前的播放
+            speechSynthesis.cancel();
+
+            const utterance = new SpeechSynthesisUtterance(text);
+
+            // 设置音色
+            const voiceName = document.getElementById('localVoice').value;
+            const voice = localVoices.find(v => v.name === voiceName);
+            if (voice) utterance.voice = voice;
+
+            // 设置参数
+            utterance.rate = parseFloat(document.getElementById('localSpeed').value);
+            utterance.pitch = parseFloat(document.getElementById('localPitch').value);
+            utterance.volume = 1;
+
+            utterance.onstart = function() {
+                btn.disabled = true;
+                btnText.style.display = 'none';
+                loading.style.display = 'flex';
+                document.getElementById('textInputSection').classList.add('local-tts-playing');
+                showMessage('success', '开始播放...');
+            };
+
+            utterance.onend = function() {
+                btn.disabled = false;
+                btnText.style.display = 'inline';
+                loading.style.display = 'none';
+                document.getElementById('textInputSection').classList.remove('local-tts-playing');
+                showMessage('success', '播放完成');
+            };
+
+            utterance.onerror = function(e) {
+                btn.disabled = false;
+                btnText.style.display = 'inline';
+                loading.style.display = 'none';
+                document.getElementById('textInputSection').classList.remove('local-tts-playing');
+                showMessage('error', '播放出错: ' + e.error);
+            };
+
+            speechSynthesis.speak(utterance);
+        }
+
+        function stopSpeech() {
+            speechSynthesis.cancel();
+            document.getElementById('textInputSection').classList.remove('local-tts-playing');
+
+            // 重置按钮状态
+            const localBtn = document.getElementById('localBtn');
+            localBtn.disabled = false;
+            localBtn.querySelector('.btn-text').style.display = 'inline';
+            localBtn.querySelector('.loading').style.display = 'none';
+
+            showMessage('success', '已停止播放');
+        }
+
+        function clearText() {
+            textInput.value = '';
+            charCount.textContent = '0 / 5000';
+            charCount.classList.remove('warning');
+        }
+
+        // ========== STT 功能 ==========
+        let recognition = null;
+        let isRecording = false;
+        let recordTimer = null;
+        let recordSeconds = 0;
+
+        function initRecognition() {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+            if (!SpeechRecognition) {
+                showMessage('error', '您的浏览器不支持语音识别，请使用 Chrome 浏览器');
+                return false;
+            }
+
+            // 如果已存在，先销毁
+            if (recognition) {
+                try { recognition.stop(); } catch(e) {}
+                recognition = null;
+            }
+
+            recognition = new SpeechRecognition();
+            recognition.lang = document.getElementById('sttLang').value;
+            recognition.continuous = true;
+            recognition.interimResults = true;
+
+            recognition.onstart = function() {
+                console.log('录音开始');
+                isRecording = true;
+                updateRecordingUI(true);
+                startTimer();
+            };
+
+            recognition.onend = function() {
+                console.log('录音结束');
+                isRecording = false;
+                updateRecordingUI(false);
+                stopTimer();
+            };
+
+            recognition.onresult = function(event) {
+                let finalTranscript = '';
+                let interimTranscript = '';
+
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    const transcript = event.results[i][0].transcript;
+                    if (event.results[i].isFinal) {
+                        finalTranscript += transcript;
+                    } else {
+                        interimTranscript += transcript;
+                    }
+                }
+
+                const resultArea = document.getElementById('sttResult');
+
+                // 确认结果文本
+                if (finalTranscript) {
+                    resultArea.value += finalTranscript;
+                    console.log('最终结果:', finalTranscript);
+                }
+
+                // 临时结果显示在状态栏
+                if (interimTranscript) {
+                    document.getElementById('recordStatus').textContent = '识别中: ' + interimTranscript;
+                }
+            };
+
+            recognition.onerror = function(event) {
+                console.error('识别错误:', event.error);
+                let msg = '识别出错: ';
+                switch(event.error) {
+                    case 'no-speech': msg += '未检测到语音'; break;
+                    case 'audio-capture': msg += '未找到麦克风'; break;
+                    case 'not-allowed': msg += '麦克风权限被拒绝'; break;
+                    case 'aborted': msg += '录音被中断'; break;
+                    default: msg += event.error;
+                }
+                if (event.error !== 'aborted') {
+                    showMessage('error', msg);
+                }
+                isRecording = false;
+                updateRecordingUI(false);
+                stopTimer();
+            };
+
+            return true;
+        }
+
+        function updateRecordingUI(recording) {
+            const btn = document.getElementById('recordBtn');
+            const status = document.getElementById('recordStatus');
+
+            if (recording) {
+                btn.classList.add('recording');
+                btn.textContent = '⏹️';
+                status.textContent = '正在录音，点击停止...';
+            } else {
+                btn.classList.remove('recording');
+                btn.textContent = '🎤';
+                status.textContent = '点击麦克风开始录音';
+            }
+        }
+
+        function toggleRecording() {
+            console.log('toggleRecording called, isRecording:', isRecording);
+
+            if (isRecording) {
+                // 强制停止
+                forceStopRecording();
+            } else {
+                // 开始录音
+                if (!recognition && !initRecognition()) return;
+
+                try {
+                    recognition.lang = document.getElementById('sttLang').value;
+                    recognition.start();
+                } catch (e) {
+                    console.error('启动录音失败:', e);
+                    // 如果启动失败，可能是之前的状态没清理干净
+                    if (e.name === 'InvalidStateError') {
+                        // 强制重新初始化
+                        recognition = null;
+                        if (initRecognition()) {
+                            try {
+                                recognition.start();
+                            } catch (e2) {
+                                showMessage('error', '启动录音失败: ' + e2.message);
+                            }
+                        }
+                    } else {
+                        showMessage('error', '启动录音失败: ' + e.message);
+                    }
+                }
+            }
+        }
+
+        function forceStopRecording() {
+            console.log('forceStopRecording called');
+
+            // 立即更新状态和UI
+            isRecording = false;
+            updateRecordingUI(false);
+            stopTimer();
+
+            // 停止识别
+            if (recognition) {
+                try {
+                    recognition.stop();
+                    console.log('recognition.stop() called');
+                } catch (e) {
+                    console.error('停止识别出错:', e);
+                }
+            }
+
+            showMessage('success', '录音已停止');
+        }
+
+        function startTimer() {
+            recordSeconds = 0;
+            updateTimerDisplay();
+            recordTimer = setInterval(() => {
+                recordSeconds++;
+                updateTimerDisplay();
+            }, 1000);
+        }
+
+        function stopTimer() {
+            if (recordTimer) {
+                clearInterval(recordTimer);
+                recordTimer = null;
+            }
+        }
+
+        function updateTimerDisplay() {
+            const mins = Math.floor(recordSeconds / 60);
+            const secs = recordSeconds % 60;
+            document.getElementById('recordTime').textContent =
+                `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        }
+
+        function setSTTLang(lang) {
+            document.querySelectorAll('.lang-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelector(`.lang-btn[data-lang="${lang}"]`).classList.add('active');
+            document.getElementById('sttLang').value = lang;
+            if (recognition) recognition.lang = lang;
+        }
+
+        function copyResult() {
+            const text = document.getElementById('sttResult').value;
+            if (!text) { showMessage('warning', '没有可复制的内容'); return; }
+            navigator.clipboard.writeText(text).then(() => {
+                showMessage('success', '已复制到剪贴板');
+            }).catch(() => {
+                showMessage('error', '复制失败');
+            });
+        }
+
+        function clearResult() {
+            document.getElementById('sttResult').value = '';
+        }
+
+        function sendToTTS() {
+            const text = document.getElementById('sttResult').value;
+            if (!text) { showMessage('warning', '没有可发送的内容'); return; }
+            textInput.value = text;
+            textInput.dispatchEvent(new Event('input'));
+            switchTab('tts');
+            showMessage('success', '已发送到语音合成');
+        }
+
+        // ========== 初始化 ==========
+        window.onload = function() {
+            // 加载保存的API Key
+            const savedKey = localStorage.getItem('minimax_api_key');
+            if (savedKey) document.getElementById('apiKey').value = savedKey;
+
+            // 初始化本地TTS音色
+            initLocalVoices();
+
+            // 加载文件列表
+            loadFileList();
+
+            // 检查STT支持
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognition) {
+                document.getElementById('recordBtn').disabled = true;
+                document.getElementById('recordBtn').style.opacity = '0.5';
+            }
+        };
+
+        document.getElementById('apiKey').addEventListener('change', function() {
+            localStorage.setItem('minimax_api_key', this.value);
+        });
+    </script>
+</body>
+</html>
